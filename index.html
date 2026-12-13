@@ -261,6 +261,33 @@
       font-weight: 600;
     }
 
+    .fuzz-pill {
+      min-height: 34px;
+      padding: 5px 11px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: all 0.15s ease;
+    }
+
+    .fuzz-pill:hover {
+      color: var(--fg);
+      border-color: var(--warning);
+    }
+
+    .fuzz-pill.active {
+      background: color-mix(in srgb, var(--warning) 20%, var(--surface));
+      border-color: var(--warning);
+      color: var(--warning);
+      font-weight: 700;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 22%, transparent);
+    }
+
     .preset-group {
       display: flex;
       gap: 6px;
@@ -725,7 +752,10 @@
           <button data-inst="piano" class="sound-pill" type="button">Piano</button>
           <button data-inst="guitar" class="sound-pill" type="button">Guitar</button>
         </div>
-        <span id="sample-status" class="mono muted" style="font-size: 12px; min-width: 72px; text-align: right;">Clean synth</span>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button id="fuzz-toggle" class="fuzz-pill" type="button" aria-pressed="false" title="Asymmetric fuzz saturation — hear pure 5:4 & 7:4 lock into sub-bass while 12-TET thirds fizz">&#9889; Fuzz</button>
+          <span id="sample-status" class="mono muted" style="font-size: 12px; min-width: 72px; text-align: right;">Clean synth</span>
+        </div>
       </div>
 
       <!-- Octave Ruler -->
@@ -933,12 +963,14 @@
 
       let currentN = 12;
       let currentInstrument = 'synth';
+      let fuzzEnabled = false;
       let selectedIntervalId = 'P5';
       let chartMode = 'P5'; // 'avg' or interval id
       let selectedMelodyId = 'twinkle';
       let activeRulerHighlightCents = null; // live melody pitch highlight on ruler
 
       let audioCtx = null;
+      let masterBus = null; // { input, dryGain, wetGain }
       let sampleCache = {};
       let sampleLoading = {};
       let activeNodes = [];
@@ -951,6 +983,7 @@
       const nReadout = document.getElementById('n-readout');
       const stepReadout = document.getElementById('step-readout');
       const soundPills = Array.from(document.querySelectorAll('.sound-pill'));
+      const fuzzToggleBtn = document.getElementById('fuzz-toggle');
       const sampleStatus = document.getElementById('sample-status');
       const rulerWrap = document.getElementById('ruler-wrap');
       const rulerSvg = document.getElementById('ruler-svg');
@@ -1017,6 +1050,82 @@
         return BASE_FREQ * Math.pow(2, cents / 1200);
       }
 
+      function makeFuzzCurve(drive = 14) {
+        const n = 2048;
+        const curve = new Float32Array(n);
+        const bias = 0.06;
+        const offset = Math.tanh(drive * bias);
+        const norm = 1 + Math.abs(offset);
+        for (let i = 0; i < n; i++) {
+          const x = (i * 2) / n - 1;
+          curve[i] = (Math.tanh(drive * (x + bias)) - offset) / norm;
+        }
+        return curve;
+      }
+
+      function ensureMasterBus(ctx) {
+        if (masterBus) return masterBus;
+        const input = ctx.createGain();
+        const dryGain = ctx.createGain();
+        const wetGain = ctx.createGain();
+
+        dryGain.gain.setValueAtTime(fuzzEnabled ? 0.0 : 1.0, ctx.currentTime);
+        wetGain.gain.setValueAtTime(fuzzEnabled ? 0.42 : 0.0, ctx.currentTime);
+
+        // Clean path
+        input.connect(dryGain);
+        dryGain.connect(ctx.destination);
+
+        // Shared asymmetric Fuzz/Cab path (all simultaneous voices intermodulate here!)
+        const preHp = ctx.createBiquadFilter();
+        preHp.type = 'highpass';
+        preHp.frequency.setValueAtTime(55, ctx.currentTime);
+
+        const driveGain = ctx.createGain();
+        driveGain.gain.setValueAtTime(3.8, ctx.currentTime);
+
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = makeFuzzCurve(14);
+        shaper.oversample = '4x';
+
+        const dcBlock = ctx.createBiquadFilter();
+        dcBlock.type = 'highpass';
+        dcBlock.frequency.setValueAtTime(35, ctx.currentTime);
+
+        const cabLp = ctx.createBiquadFilter();
+        cabLp.type = 'lowpass';
+        cabLp.frequency.setValueAtTime(2600, ctx.currentTime);
+        cabLp.Q.setValueAtTime(0.8, ctx.currentTime);
+
+        const cabMid = ctx.createBiquadFilter();
+        cabMid.type = 'peaking';
+        cabMid.frequency.setValueAtTime(1400, ctx.currentTime);
+        cabMid.Q.setValueAtTime(0.9, ctx.currentTime);
+        cabMid.gain.setValueAtTime(-3.0, ctx.currentTime);
+
+        input.connect(preHp);
+        preHp.connect(driveGain);
+        driveGain.connect(shaper);
+        shaper.connect(dcBlock);
+        dcBlock.connect(cabLp);
+        cabLp.connect(cabMid);
+        cabMid.connect(wetGain);
+        wetGain.connect(ctx.destination);
+
+        masterBus = { input, dryGain, wetGain };
+        return masterBus;
+      }
+
+      function applyFuzzState() {
+        fuzzToggleBtn.classList.toggle('active', fuzzEnabled);
+        fuzzToggleBtn.setAttribute('aria-pressed', String(fuzzEnabled));
+        if (audioCtx && masterBus) {
+          const now = audioCtx.currentTime;
+          masterBus.dryGain.gain.setTargetAtTime(fuzzEnabled ? 0.0 : 1.0, now, 0.02);
+          masterBus.wetGain.gain.setTargetAtTime(fuzzEnabled ? 0.42 : 0.0, now, 0.02);
+        }
+      }
+
       async function ensureAudio() {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return null;
@@ -1024,6 +1133,7 @@
         if (audioCtx.state === 'suspended') {
           await audioCtx.resume();
         }
+        ensureMasterBus(audioCtx);
         return audioCtx;
       }
 
@@ -1156,7 +1266,7 @@
             env.gain.linearRampToValueAtTime(peak, now + attack);
             env.gain.setValueAtTime(peak, now + Math.max(attack + 0.02, holdSec));
             env.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
-            env.connect(ctx.destination);
+            env.connect(ensureMasterBus(ctx).input);
 
             freqs.forEach(f => {
               const sample = pickNearestSample(bank, f);
@@ -1183,7 +1293,7 @@
             env.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.6), now + Math.max(0.08, holdSec));
             env.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
             midEq.connect(env);
-            env.connect(ctx.destination);
+            env.connect(ensureMasterBus(ctx).input);
 
             freqs.forEach(f => {
               const oscSin = ctx.createOscillator();
@@ -1227,7 +1337,7 @@
         const gain = ctx.createGain();
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.linearRampToValueAtTime(0.055, now + 0.16);
-        gain.connect(ctx.destination);
+        gain.connect(ensureMasterBus(ctx).input);
         droneGainNode = gain;
 
         [BASE_FREQ * 0.5, BASE_FREQ].forEach((freq, idx) => {
@@ -1678,6 +1788,11 @@
       document.getElementById('step-down').addEventListener('click', () => setN(currentN - 1));
       document.getElementById('step-up').addEventListener('click', () => setN(currentN + 1));
       presetBtns.forEach(btn => btn.addEventListener('click', () => setN(Number(btn.dataset.preset))));
+
+      fuzzToggleBtn.addEventListener('click', () => {
+        fuzzEnabled = !fuzzEnabled;
+        applyFuzzState();
+      });
 
       soundPills.forEach(btn => {
         btn.addEventListener('click', async () => {
