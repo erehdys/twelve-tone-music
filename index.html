@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Why Do We Use 12-Tone Music?</title>
+  <meta name="description" content="An interactive audio explainer on why Western music divides the octave into 12 equal semitones (12-TET), comparing pure harmonic ratios against 5-TET through 31-TET." />
+  <meta property="og:title" content="Why Do We Use 12-Tone Music?" />
+  <meta property="og:description" content="Explore and hear why 12-tone equal temperament hits the sweet spot between physics and playability." />
+  <meta property="og:type" content="website" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-alt: #f3f4f6;
+      --fg: #111827;
+      --muted: #52525b;
+      --border: #e4e4e7;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --chart-1: #2563eb;
+      --chart-2: #d97706;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0f1117;
+        --surface: #171a23;
+        --surface-alt: #222736;
+        --fg: #f3f4f6;
+        --muted: #9ca3af;
+        --border: #2c3242;
+        --primary: #60a5fa;
+        --primary-fg: #0b1120;
+        --chart-1: #60a5fa;
+        --chart-2: #fbbf24;
+        --success: #4ade80;
+        --warning: #fbbf24;
+        --error: #f87171;
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0f1117;
+      --surface: #171a23;
+      --surface-alt: #222736;
+      --fg: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2c3242;
+      --primary: #60a5fa;
+      --primary-fg: #0b1120;
+      --chart-1: #60a5fa;
+      --chart-2: #fbbf24;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px 56px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 6px;
+    }
+
+    h1 {
+      font-size: 26px;
+      line-height: 1.25;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .theme-btn {
+      flex-shrink: 0;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .theme-btn:hover { opacity: 0.85; }
+
+    h2 {
+      font-size: 17px;
+      line-height: 1.35;
+      margin: 24px 0 8px;
+      letter-spacing: -0.01em;
+    }
+
+    p { margin: 0 0 12px; }
+
+    ul {
+      margin: 8px 0 14px;
+      padding-left: 20px;
+    }
+
+    li { margin-bottom: 6px; }
+
+    .math-block {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: 16px 0;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18px;
+    }
+
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      line-height: 1.05;
+      font-size: 0.88em;
+      margin: 0 2px;
+    }
+
+    .frac .num {
+      border-bottom: 1px solid currentColor;
+      padding: 0 3px 2px;
+    }
+
+    .frac .den {
+      padding: 2px 3px 0;
+    }
+
+    .math-paren {
+      font-size: 1.45em;
+      font-weight: 300;
+      vertical-align: middle;
+    }
+
+    .math-vs {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Interactive Widget Card */
+    .widget-card {
+      margin: 22px 0;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .widget-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 240px;
+      min-width: 0;
+    }
+
+    .slider-group label { color: var(--muted); white-space: nowrap; }
+
+    input[type="range"] {
+      accent-color: var(--primary);
+      flex: 1;
+      min-width: 90px;
+      height: 28px;
+      cursor: pointer;
+      touch-action: pan-x;
+    }
+
+    .step-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .muted { color: var(--muted); }
+
+    .preset-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn {
+      min-height: 36px;
+      padding: 6px 11px;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--fg);
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: opacity 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn:hover { opacity: 0.88; }
+
+    .btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+    }
+
+    .btn.playing {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 28%, transparent);
+    }
+
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .intervals-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+
+    .interval-box {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 13px;
+    }
+
+    .interval-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .play-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .play-row .btn {
+      flex: 1;
+      min-height: 40px;
+      padding: 8px 10px;
+      text-align: center;
+      font-weight: 500;
+    }
+
+    .chart-section {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .segmented button {
+      border: none;
+      border-radius: 0;
+      min-height: 32px;
+      padding: 4px 12px;
+      font-size: 13px;
+      background: var(--surface-alt);
+      color: var(--fg);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .segmented button.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      user-select: none;
+    }
+
+    .bar-hit { cursor: pointer; }
+    .bar-hit:hover rect.bar-fill { opacity: 1; }
+
+    .caveats {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    footer {
+      margin-top: 32px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 18px 14px 48px; }
+      header { flex-direction: column; align-items: stretch; gap: 10px; }
+      .theme-btn { align-self: flex-start; }
+      h1 { font-size: 23px; }
+      .widget-card { padding: 14px 12px; }
+      .intervals-grid { grid-template-columns: 1fr; }
+      .preset-group { width: 100%; }
+      .preset-group .btn { flex: 1; text-align: center; }
+    }
+
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .theme-btn, .play-row { display: none; }
+      .widget-card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div>
+        <p class="eyebrow">Question &amp; Interactive Explainer</p>
+        <h1>Why do we use 12-tone music?</h1>
+      </div>
+      <button id="theme-toggle" class="theme-btn" type="button">Toggle theme</button>
+    </header>
+
+    <p>
+      Western music uses 12 tones per octave—specifically <strong>12-tone equal temperament (12-TET)</strong>—because
+      12 is the practical sweet spot between <strong>physics</strong> (making chords sound in tune) and
+      <strong>ergonomics</strong> (keeping instruments playable in every key).
+    </p>
+
+    <h2>1. Consonance comes from simple frequency ratios</h2>
+    <p>Notes sound smooth together when their frequencies form simple whole-number ratios:</p>
+    <ul>
+      <li><strong>Octave (2:1)</strong> — sounds like the “same” note higher up (1200 cents)</li>
+      <li><strong>Perfect fifth (3:2)</strong> — the strongest harmony after the octave (702.0 cents)</li>
+      <li><strong>Perfect fourth (4:3)</strong> — (498.0 cents)</li>
+      <li><strong>Major third (5:4)</strong> — gives major chords their warmth (386.3 cents)</li>
+    </ul>
+
+    <h2>2. The mathematical clash</h2>
+    <p>
+      If you build a scale by stacking pure 3:2 fifths and wrapping them back into one octave, you can
+      <strong>never</strong> close the loop exactly—no positive integer power of 3 ever equals a power of 2.
+      However, after <strong>12 fifths</strong>, you land remarkably close to <strong>7 octaves</strong>:
+    </p>
+
+    <div class="math-block" aria-label="(3/2) to the 12th power is approximately 129.75, versus 2 to the 7th power equals 128">
+      <span>
+        <span class="math-paren">(</span><span class="frac"><span class="num">3</span><span class="den">2</span></span><span class="math-paren">)</span><sup>12</sup>
+        &approx; 129.75
+      </span>
+      <span class="math-vs">vs.</span>
+      <span>2<sup>7</sup> = 128</span>
+    </div>
+
+    <p>
+      That tiny 1.36% mismatch (~23.5 cents, about a quarter of a semitone) is called the
+      <strong>Pythagorean comma</strong>.
+    </p>
+
+    <h2>3. Why 12 beats nearby choices</h2>
+    <p>
+      To let fixed-pitch instruments (pianos, guitars) play in every key without retuning, equal temperament spreads
+      that tiny mismatch evenly across <em>N</em> equal steps per octave (each step multiplies frequency by 2<sup>1/<em>N</em></sup>):
+    </p>
+    <ul>
+      <li><strong>12-TET</strong> nails the 3:2 fifth within <strong>2.0 cents</strong> (virtually indistinguishable from pure) and keeps the 5:4 major third within <strong>13.7 cents</strong> (slightly bright, yet musical).</li>
+      <li><strong>Smaller systems</strong> (like 5-TET or 7-TET) have too few notes for rich harmony and badly miss major thirds.</li>
+      <li><strong>Nearby systems</strong> (like 11, 13, 14, or 15) are dramatically <em>more</em> out of tune on the fifth.</li>
+      <li><strong>More accurate systems</strong> exist—<strong>19-TET</strong> and <strong>31-TET</strong> have sweeter thirds, and <strong>53-TET</strong> is nearly pure on both fifths and thirds—but cramming 19 to 53 keys into every octave makes instruments far harder to build and play.</li>
+    </ul>
+
+    <section class="widget-card" aria-label="Interactive Equal Temperament Explorer">
+      <div class="widget-controls">
+        <div class="slider-group">
+          <button id="step-down" class="btn step-btn" type="button" aria-label="Decrease divisions">&minus;</button>
+          <input id="n-slider" type="range" min="5" max="31" value="12" aria-label="Divisions per octave" />
+          <button id="step-up" class="btn step-btn" type="button" aria-label="Increase divisions">+</button>
+          <span id="n-readout" class="mono" style="font-weight: 600; min-width: 54px; text-align: right;">12-TET</span>
+        </div>
+        <div class="preset-group" role="group" aria-label="Preset divisions">
+          <button data-preset="5" class="btn preset-btn mono" type="button">5</button>
+          <button data-preset="12" class="btn preset-btn mono active" type="button">12</button>
+          <button data-preset="19" class="btn preset-btn mono" type="button">19</button>
+          <button data-preset="31" class="btn preset-btn mono" type="button">31</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-head">
+          <span>Octave alignment (0¢–1200¢)</span>
+          <span id="step-readout" class="mono">100.0¢/step</span>
+        </div>
+        <div id="ruler-wrap">
+          <svg id="ruler-svg" height="76" role="img" aria-label="Octave step alignment against pure intervals"></svg>
+        </div>
+      </div>
+
+      <div class="intervals-grid">
+        <div class="interval-box">
+          <div class="interval-top">
+            <span style="font-weight: 600;">
+              <span class="dot" style="background: var(--chart-1);"></span>Perfect 5th (3:2)
+            </span>
+            <span id="err-fifth" class="mono" style="font-weight: 600;">-2.0¢</span>
+          </div>
+          <div class="play-row">
+            <button id="play-fifth-pure" class="btn" type="button">&#9654; Pure</button>
+            <button id="play-fifth-tet" class="btn" type="button">&#9654; <span class="tet-label">12</span>-TET</button>
+          </div>
+        </div>
+
+        <div class="interval-box">
+          <div class="interval-top">
+            <span style="font-weight: 600;">
+              <span class="dot" style="background: var(--chart-2);"></span>Major 3rd (5:4)
+            </span>
+            <span id="err-third" class="mono" style="font-weight: 600;">+13.7¢</span>
+          </div>
+          <div class="play-row">
+            <button id="play-third-pure" class="btn" type="button">&#9654; Pure</button>
+            <button id="play-third-tet" class="btn" type="button">&#9654; <span class="tet-label">12</span>-TET</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-section">
+        <div class="section-head" style="margin-bottom: 6px;">
+          <span>Tuning error by divisions in cents (click any bar)</span>
+          <div class="segmented" role="group" aria-label="Error chart metric">
+            <button id="metric-fifth" class="active" type="button">5th</button>
+            <button id="metric-third" type="button">3rd</button>
+          </div>
+        </div>
+        <div id="chart-wrap">
+          <svg id="chart-svg" height="122" role="img" aria-label="Bar chart of tuning error from 5-TET to 31-TET"></svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="caveats">
+      <h2>Two quick caveats</h2>
+      <ul>
+        <li>
+          <strong>It’s a compromise, not a universal law:</strong> Other musical traditions make different trade-offs—Arabic
+          <em>maqam</em> uses quarter-tones (24-step grids), Indian classical music divides the octave into 22 microtonal
+          <em>shrutis</em>, and Indonesian <em>gamelan</em> uses 5- and 7-tone tunings matched to metallic percussion overtones.
+        </li>
+        <li>
+          <strong>If you meant the compositional style:</strong> “12-tone music” (<em>dodecaphony</em>) also refers to
+          Arnold Schoenberg’s 1920s technique that avoids a traditional “home key” by ordering all 12 chromatic pitches
+          so none is repeated until the other 11 have sounded.
+        </li>
+      </ul>
+    </section>
+
+    <footer>
+      Standalone interactive export &middot; Works completely offline in any modern browser (uses Web Audio API for sound playback).
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const PURE_FIFTH = 1200 * Math.log2(3 / 2);
+      const PURE_THIRD = 1200 * Math.log2(5 / 4);
+      const BASE_FREQ = 261.6256; // C4
+      const MIN_N = 5;
+      const MAX_N = 31;
+
+      let currentN = 12;
+      let chartMetric = 'fifth';
+      let audioCtx = null;
+      let activeNodes = [];
+
+      const slider = document.getElementById('n-slider');
+      const nReadout = document.getElementById('n-readout');
+      const stepReadout = document.getElementById('step-readout');
+      const errFifthEl = document.getElementById('err-fifth');
+      const errThirdEl = document.getElementById('err-third');
+      const rulerWrap = document.getElementById('ruler-wrap');
+      const rulerSvg = document.getElementById('ruler-svg');
+      const chartWrap = document.getElementById('chart-wrap');
+      const chartSvg = document.getElementById('chart-svg');
+      const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
+      const tetLabels = Array.from(document.querySelectorAll('.tet-label'));
+      const metricFifthBtn = document.getElementById('metric-fifth');
+      const metricThirdBtn = document.getElementById('metric-third');
+      const themeToggle = document.getElementById('theme-toggle');
+
+      themeToggle.addEventListener('click', () => {
+        const root = document.documentElement;
+        const current = root.getAttribute('data-theme');
+        if (current) {
+          root.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+        } else {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          root.setAttribute('data-theme', prefersDark ? 'light' : 'dark');
+        }
+      });
+
+      function nearestStep(n, targetCents) {
+        const stepSize = 1200 / n;
+        const k = Math.round(targetCents / stepSize);
+        const cents = k * stepSize;
+        const error = cents - targetCents;
+        return { k, cents, error, absError: Math.abs(error) };
+      }
+
+      function formatError(err) {
+        return `${err >= 0 ? '+' : ''}${err.toFixed(1)}¢`;
+      }
+
+      function errorColorVar(absErr) {
+        if (absErr <= 5) return 'var(--success)';
+        if (absErr <= 15) return 'var(--warning)';
+        return 'var(--error)';
+      }
+
+      function stopAudio() {
+        activeNodes.forEach(node => {
+          try { node.stop(); } catch (_) {}
+          try { node.disconnect(); } catch (_) {}
+        });
+        activeNodes = [];
+      }
+
+      async function playFreqs(freqs, duration = 0.95, btnEl = null) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+          stopAudio();
+
+          if (btnEl) {
+            document.querySelectorAll('.btn.playing').forEach(b => b.classList.remove('playing'));
+            btnEl.classList.add('playing');
+            setTimeout(() => btnEl.classList.remove('playing'), duration * 1000);
+          }
+
+          const now = audioCtx.currentTime;
+          const master = audioCtx.createGain();
+          master.gain.setValueAtTime(0.0001, now);
+          master.gain.linearRampToValueAtTime(0.24 / Math.max(1, freqs.length * 0.7), now + 0.025);
+          master.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          master.connect(audioCtx.destination);
+
+          freqs.forEach(f => {
+            const osc1 = audioCtx.createOscillator();
+            osc1.type = 'triangle';
+            osc1.frequency.setValueAtTime(f, now);
+
+            const osc2 = audioCtx.createOscillator();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(f * 2, now);
+
+            const hGain = audioCtx.createGain();
+            hGain.gain.setValueAtTime(0.18, now);
+
+            osc1.connect(master);
+            osc2.connect(hGain);
+            hGain.connect(master);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + duration + 0.02);
+            osc2.stop(now + duration + 0.02);
+            activeNodes.push(osc1, osc2);
+          });
+        } catch (_) {}
+      }
+
+      function centsToFreq(cents) {
+        return BASE_FREQ * Math.pow(2, cents / 1200);
+      }
+
+      function svgEl(tag, attrs = {}, text = null) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        if (text !== null) el.textContent = text;
+        return el;
+      }
+
+      function renderRuler() {
+        const w = Math.max(260, Math.floor(rulerWrap.clientWidth || 640));
+        const h = 76;
+        rulerSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        rulerSvg.innerHTML = '';
+
+        const padL = 16;
+        const padR = 16;
+        const innerW = w - padL - padR;
+        const xOf = c => padL + (c / 1200) * innerW;
+        const axisY = 44;
+
+        const fifth = nearestStep(currentN, PURE_FIFTH);
+        const third = nearestStep(currentN, PURE_THIRD);
+
+        rulerSvg.appendChild(svgEl('line', {
+          x1: padL, y1: axisY, x2: w - padR, y2: axisY,
+          stroke: 'var(--border)', 'stroke-width': 2
+        }));
+
+        const targets = [
+          { label: 'M3 (5:4)', cents: PURE_THIRD, color: 'var(--chart-2)', approx: third },
+          { label: 'P5 (3:2)', cents: PURE_FIFTH, color: 'var(--chart-1)', approx: fifth }
+        ];
+
+        targets.forEach(t => {
+          const tx = xOf(t.cents);
+          const ax = xOf(t.approx.cents);
+
+          rulerSvg.appendChild(svgEl('rect', {
+            x: Math.min(tx, ax), y: axisY - 12,
+            width: Math.max(2, Math.abs(ax - tx)), height: 24,
+            fill: t.color, opacity: 0.22, rx: 2
+          }));
+
+          rulerSvg.appendChild(svgEl('line', {
+            x1: tx, y1: 18, x2: tx, y2: axisY + 14,
+            stroke: t.color, 'stroke-width': 1.5, 'stroke-dasharray': '3 2'
+          }));
+
+          rulerSvg.appendChild(svgEl('polygon', {
+            points: `${tx},15 ${tx + 4},19 ${tx},23 ${tx - 4},19`,
+            fill: t.color
+          }));
+
+          rulerSvg.appendChild(svgEl('text', {
+            x: tx, y: 12, 'text-anchor': 'middle',
+            fill: t.color, 'font-size': 12, 'font-weight': 600
+          }, t.label));
+        });
+
+        for (let i = 0; i <= currentN; i++) {
+          const c = (i * 1200) / currentN;
+          const x = xOf(c);
+          const isEnd = i === 0 || i === currentN;
+          const isFifth = i === fifth.k;
+          const isThird = i === third.k;
+
+          let stroke = 'var(--muted)';
+          let sw = isEnd ? 2.5 : 1.5;
+          let y1 = axisY - (isEnd ? 11 : 7);
+          let y2 = axisY + (isEnd ? 11 : 7);
+
+          if (isFifth) {
+            stroke = 'var(--chart-1)'; sw = 3; y1 = axisY - 12; y2 = axisY + 12;
+          } else if (isThird) {
+            stroke = 'var(--chart-2)'; sw = 3; y1 = axisY - 12; y2 = axisY + 12;
+          }
+
+          const g = svgEl('g', { style: 'cursor: pointer;' });
+          g.appendChild(svgEl('rect', {
+            x: x - 6, y: axisY - 15, width: 12, height: 30, fill: 'transparent'
+          }));
+          g.appendChild(svgEl('line', {
+            x1: x, y1, x2: x, y2, stroke, 'stroke-width': sw, 'stroke-linecap': 'round'
+          }));
+          g.addEventListener('click', () => {
+            playFreqs(i === 0 ? [BASE_FREQ] : [BASE_FREQ, centsToFreq(c)], 0.75);
+          });
+          rulerSvg.appendChild(g);
+        }
+
+        rulerSvg.appendChild(svgEl('text', {
+          x: padL, y: 70, 'text-anchor': 'start', fill: 'var(--muted)', 'font-size': 12
+        }, '1:1 (0¢)'));
+        rulerSvg.appendChild(svgEl('text', {
+          x: w - padR, y: 70, 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 12
+        }, '2:1 (1200¢)'));
+      }
+
+      function renderChart() {
+        const w = Math.max(260, Math.floor(chartWrap.clientWidth || 640));
+        const h = 122;
+        chartSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        chartSvg.innerHTML = '';
+
+        const padL = 32;
+        const padR = 8;
+        const padT = 14;
+        const padB = 22;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        const targetCents = chartMetric === 'fifth' ? PURE_FIFTH : PURE_THIRD;
+        const maxY = chartMetric === 'fifth' ? 50 : 60;
+        const accentColor = chartMetric === 'fifth' ? 'var(--chart-1)' : 'var(--chart-2)';
+        const yOf = val => padT + plotH - (Math.min(val, maxY) / maxY) * plotH;
+
+        const refTicks = chartMetric === 'fifth' ? [0, 25, 50] : [0, 30, 60];
+        refTicks.forEach(val => {
+          const y = yOf(val);
+          chartSvg.appendChild(svgEl('line', {
+            x1: padL, y1: y, x2: w - padR, y2: y, stroke: 'var(--border)', 'stroke-width': 1
+          }));
+          chartSvg.appendChild(svgEl('text', {
+            x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 12
+          }, `${val}`));
+        });
+
+        const y5 = yOf(5);
+        chartSvg.appendChild(svgEl('line', {
+          x1: padL, y1: y5, x2: w - padR, y2: y5,
+          stroke: 'var(--success)', 'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0.75
+        }));
+
+        const count = MAX_N - MIN_N + 1;
+        const slotW = plotW / count;
+        const barW = Math.max(4, Math.floor(slotW * 0.68));
+        const labeledNs = w < 440 ? new Set([5, 12, 19, 24, 31]) : new Set([5, 7, 12, 17, 19, 24, 29, 31]);
+
+        for (let n = MIN_N; n <= MAX_N; n++) {
+          const idx = n - MIN_N;
+          const res = nearestStep(n, targetCents);
+          const xCenter = padL + idx * slotW + slotW / 2;
+          const x = xCenter - barW / 2;
+          const barTop = yOf(res.absError);
+          const barH = Math.max(2, yOf(0) - barTop);
+          const isSelected = n === currentN;
+          const isTwelve = n === 12;
+
+          const g = svgEl('g', { class: 'bar-hit' });
+          g.appendChild(svgEl('title', {}, `${n}-TET: ${formatError(res.error)}`));
+          g.appendChild(svgEl('rect', {
+            x: padL + idx * slotW, y: padT, width: slotW, height: plotH + padB, fill: 'transparent'
+          }));
+          g.appendChild(svgEl('rect', {
+            class: 'bar-fill',
+            x, y: barTop, width: barW, height: barH, rx: 2,
+            fill: isSelected ? accentColor : (isTwelve ? 'var(--success)' : 'var(--muted)'),
+            opacity: isSelected ? 1 : (isTwelve ? 0.85 : 0.35)
+          }));
+
+          if (isSelected) {
+            g.appendChild(svgEl('circle', {
+              cx: xCenter, cy: Math.max(padT + 3, barTop - 4), r: 3, fill: accentColor
+            }));
+          }
+
+          if (labeledNs.has(n)) {
+            chartSvg.appendChild(svgEl('text', {
+              x: xCenter, y: h - 5, 'text-anchor': 'middle',
+              fill: isSelected ? 'var(--fg)' : (isTwelve ? 'var(--success)' : 'var(--muted)'),
+              'font-size': 12, 'font-weight': (isSelected || isTwelve) ? 700 : 400
+            }, `${n}`));
+          }
+
+          g.addEventListener('click', () => setN(n));
+          chartSvg.appendChild(g);
+        }
+      }
+
+      function updateUI() {
+        const stepSize = 1200 / currentN;
+        const fifth = nearestStep(currentN, PURE_FIFTH);
+        const third = nearestStep(currentN, PURE_THIRD);
+
+        slider.value = String(currentN);
+        nReadout.textContent = `${currentN}-TET`;
+        stepReadout.textContent = `${stepSize.toFixed(1)}¢/step`;
+
+        errFifthEl.textContent = formatError(fifth.error);
+        errFifthEl.style.color = errorColorVar(fifth.absError);
+
+        errThirdEl.textContent = formatError(third.error);
+        errThirdEl.style.color = errorColorVar(third.absError);
+
+        tetLabels.forEach(el => { el.textContent = String(currentN); });
+
+        presetBtns.forEach(btn => {
+          btn.classList.toggle('active', Number(btn.dataset.preset) === currentN);
+        });
+
+        metricFifthBtn.classList.toggle('active', chartMetric === 'fifth');
+        metricThirdBtn.classList.toggle('active', chartMetric === 'third');
+
+        renderRuler();
+        renderChart();
+      }
+
+      function setN(n) {
+        currentN = Math.max(MIN_N, Math.min(MAX_N, Math.round(n)));
+        updateUI();
+      }
+
+      slider.addEventListener('input', e => setN(Number(e.target.value)));
+      document.getElementById('step-down').addEventListener('click', () => setN(currentN - 1));
+      document.getElementById('step-up').addEventListener('click', () => setN(currentN + 1));
+      presetBtns.forEach(btn => btn.addEventListener('click', () => setN(Number(btn.dataset.preset))));
+      metricFifthBtn.addEventListener('click', () => { chartMetric = 'fifth'; updateUI(); });
+      metricThirdBtn.addEventListener('click', () => { chartMetric = 'third'; updateUI(); });
+
+      document.getElementById('play-fifth-pure').addEventListener('click', e => {
+        playFreqs([BASE_FREQ, BASE_FREQ * 1.5], 0.95, e.currentTarget);
+      });
+      document.getElementById('play-fifth-tet').addEventListener('click', e => {
+        const f = nearestStep(currentN, PURE_FIFTH);
+        playFreqs([BASE_FREQ, centsToFreq(f.cents)], 0.95, e.currentTarget);
+      });
+      document.getElementById('play-third-pure').addEventListener('click', e => {
+        playFreqs([BASE_FREQ, BASE_FREQ * 1.25], 0.95, e.currentTarget);
+      });
+      document.getElementById('play-third-tet').addEventListener('click', e => {
+        const t = nearestStep(currentN, PURE_THIRD);
+        playFreqs([BASE_FREQ, centsToFreq(t.cents)], 0.95, e.currentTarget);
+      });
+
+      const ro = new ResizeObserver(() => {
+        renderRuler();
+        renderChart();
+      });
+      ro.observe(rulerWrap);
+      ro.observe(chartWrap);
+
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
