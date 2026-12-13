@@ -10,53 +10,7 @@
   <meta property="og:type" content="website" />
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #fafafa;
-      --surface: #ffffff;
-      --surface-alt: #f3f4f6;
-      --fg: #111827;
-      --muted: #52525b;
-      --border: #e4e4e7;
-      --primary: #2563eb;
-      --primary-fg: #ffffff;
-      --c-fifth: #2563eb;
-      --c-fourth: #0891b2;
-      --c-m3: #7c3aed;
-      --c-M3: #d97706;
-      --c-M6: #0d9488;
-      --c-h7: #db2777;
-      --c-M2: #4f46e5;
-      --success: #16a34a;
-      --warning: #d97706;
-      --error: #dc2626;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #0f1117;
-        --surface: #171a23;
-        --surface-alt: #222736;
-        --fg: #f3f4f6;
-        --muted: #9ca3af;
-        --border: #2c3242;
-        --primary: #60a5fa;
-        --primary-fg: #0b1120;
-        --c-fifth: #60a5fa;
-        --c-fourth: #22d3ee;
-        --c-m3: #a78bfa;
-        --c-M3: #fbbf24;
-        --c-M6: #2dd4bf;
-        --c-h7: #f472b6;
-        --c-M2: #818cf8;
-        --success: #4ade80;
-        --warning: #fbbf24;
-        --error: #f87171;
-        --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-      }
-    }
-
-    :root[data-theme="dark"] {
+      color-scheme: dark;
       --bg: #0f1117;
       --surface: #171a23;
       --surface-alt: #222736;
@@ -76,6 +30,29 @@
       --warning: #fbbf24;
       --error: #f87171;
       --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-alt: #f3f4f6;
+      --fg: #111827;
+      --muted: #52525b;
+      --border: #e4e4e7;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --c-fifth: #2563eb;
+      --c-fourth: #0891b2;
+      --c-m3: #7c3aed;
+      --c-M3: #d97706;
+      --c-M6: #0d9488;
+      --c-h7: #db2777;
+      --c-M2: #4f46e5;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
     }
 
     * { box-sizing: border-box; }
@@ -285,6 +262,18 @@
       font-weight: 600;
     }
 
+    .btn-subtle {
+      background: transparent;
+      border-color: color-mix(in srgb, var(--border) 75%, transparent);
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .btn-subtle:hover {
+      color: var(--fg);
+      border-color: var(--border);
+    }
+
     .btn-danger {
       border-color: var(--error);
       color: var(--error);
@@ -374,12 +363,19 @@
     }
 
     .play-row .btn {
-      flex: 1;
       min-height: 36px;
-      padding: 5px 6px;
+      padding: 5px 8px;
       font-size: 12px;
       text-align: center;
-      font-weight: 500;
+    }
+
+    .play-row .play-tet {
+      flex: 1.35;
+      font-weight: 600;
+    }
+
+    .play-row .play-pure {
+      flex: 0.85;
     }
 
     /* Chords strip */
@@ -589,6 +585,14 @@
     }
 
     @media print {
+      :root {
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --surface-alt: #f3f4f6;
+        --fg: #111827;
+        --muted: #52525b;
+        --border: #d4d4d8;
+      }
       body { background: #fff; color: #000; padding: 0; }
       .theme-btn, .play-row, .melody-controls { display: none; }
       .widget-card { box-shadow: none; break-inside: avoid; }
@@ -602,7 +606,7 @@
         <p class="eyebrow">Question &amp; Interactive Explainer</p>
         <h1>Why do we use 12-tone music?</h1>
       </div>
-      <button id="theme-toggle" class="theme-btn" type="button">Toggle theme</button>
+      <button id="theme-toggle" class="theme-btn" type="button">Light mode</button>
     </header>
 
     <p>
@@ -709,7 +713,7 @@
           <div id="melody-desc" class="melody-desc"></div>
           <div class="melody-controls">
             <button id="play-melody-tet" class="btn btn-primary" type="button">&#9654; Play in <span class="tet-label">12</span>-TET</button>
-            <button id="play-melody-pure" class="btn" type="button">&#9654; Play Pure (Just)</button>
+            <button id="play-melody-pure" class="btn btn-subtle" type="button">&#9654; Pure (Just)</button>
             <button id="stop-melody" class="btn btn-danger" type="button" style="display: none;">&#9632; Stop</button>
             <label class="drone-toggle" title="Adds a gentle tonic drone underneath so tuning purity and beating are easier to hear">
               <input id="drone-checkbox" type="checkbox" checked />
@@ -878,14 +882,16 @@
       const chartSvg = document.getElementById('chart-svg');
       const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 
-      document.getElementById('theme-toggle').addEventListener('click', () => {
+      const themeToggleBtn = document.getElementById('theme-toggle');
+      themeToggleBtn.addEventListener('click', () => {
         const root = document.documentElement;
-        const current = root.getAttribute('data-theme');
-        if (current) {
-          root.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+        const isLight = root.getAttribute('data-theme') === 'light';
+        if (isLight) {
+          root.removeAttribute('data-theme');
+          themeToggleBtn.textContent = 'Light mode';
         } else {
-          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          root.setAttribute('data-theme', prefersDark ? 'light' : 'dark');
+          root.setAttribute('data-theme', 'light');
+          themeToggleBtn.textContent = 'Dark mode';
         }
       });
 
@@ -990,17 +996,24 @@
           }
 
           const now = ctx.currentTime;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(950, now);
+          filter.Q.setValueAtTime(0.5, now);
+
           const master = ctx.createGain();
-          const peak = 0.23 / Math.max(1, Math.pow(freqs.length, 0.65));
+          const peak = 0.25 / Math.max(1, Math.pow(freqs.length, 0.6));
           master.gain.setValueAtTime(0.0001, now);
-          master.gain.linearRampToValueAtTime(peak, now + 0.018);
-          master.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.45), now + duration * 0.65);
+          master.gain.linearRampToValueAtTime(peak, now + 0.032);
+          master.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.55), now + duration * 0.65);
           master.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          filter.connect(master);
           master.connect(ctx.destination);
 
           freqs.forEach(f => {
+            // Mellow, clean sine fundamental + whisper of 2nd harmonic for mobile speaker clarity
             const osc1 = ctx.createOscillator();
-            osc1.type = 'triangle';
+            osc1.type = 'sine';
             osc1.frequency.setValueAtTime(f, now);
 
             const osc2 = ctx.createOscillator();
@@ -1008,16 +1021,16 @@
             osc2.frequency.setValueAtTime(f * 2, now);
 
             const hGain = ctx.createGain();
-            hGain.gain.setValueAtTime(0.18, now);
+            hGain.gain.setValueAtTime(0.045, now);
 
-            osc1.connect(master);
+            osc1.connect(filter);
             osc2.connect(hGain);
-            hGain.connect(master);
+            hGain.connect(filter);
 
             osc1.start(now);
             osc2.start(now);
-            osc1.stop(now + duration + 0.03);
-            osc2.stop(now + duration + 0.03);
+            osc1.stop(now + duration + 0.04);
+            osc2.stop(now + duration + 0.04);
             activeNodes.push(osc1, osc2);
           });
         } catch (_) {}
@@ -1029,20 +1042,25 @@
         const ctx = await ensureAudio();
         if (!ctx) return;
         const now = ctx.currentTime;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+
         const gain = ctx.createGain();
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.065, now + 0.15);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.2);
+        filter.connect(gain);
         gain.connect(ctx.destination);
         droneGainNode = gain;
 
         [BASE_FREQ * 0.5, BASE_FREQ].forEach((freq, idx) => {
           const osc = ctx.createOscillator();
-          osc.type = idx === 0 ? 'sine' : 'triangle';
+          osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now);
           const sub = ctx.createGain();
-          sub.gain.setValueAtTime(idx === 0 ? 0.85 : 0.35, now);
+          sub.gain.setValueAtTime(idx === 0 ? 0.8 : 0.3, now);
           osc.connect(sub);
-          sub.connect(gain);
+          sub.connect(filter);
           osc.start(now);
           droneOscs.push(osc);
         });
@@ -1240,8 +1258,8 @@
             </div>
             <div class="interval-sub mono">${iv.ratioLabel} (${iv.cents.toFixed(1)}¢) &middot; ${iv.hint}</div>
             <div class="play-row">
-              <button class="btn play-pure" type="button">&#9654; Pure</button>
               <button class="btn play-tet" type="button">&#9654; ${currentN}-TET</button>
+              <button class="btn btn-subtle play-pure" type="button">&#9654; Pure</button>
             </div>
           `;
 
@@ -1297,8 +1315,8 @@
             <div class="chord-name">${ch.name}</div>
             <div class="chord-ratio mono">${ch.ratioLabel}</div>
             <div class="play-row">
-              <button class="btn play-pure" type="button">&#9654; Pure</button>
               <button class="btn play-tet" type="button">&#9654; ${currentN}-TET</button>
+              <button class="btn btn-subtle play-pure" type="button">&#9654; Pure</button>
             </div>
           `;
 
