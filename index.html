@@ -996,42 +996,51 @@
           }
 
           const now = ctx.currentTime;
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(950, now);
-          filter.Q.setValueAtTime(0.5, now);
+          // Wide mid-scoop EQ to tame shouty presence (650Hz-2kHz) without dulling the top end
+          const midEq = ctx.createBiquadFilter();
+          midEq.type = 'peaking';
+          midEq.frequency.setValueAtTime(1150, now);
+          midEq.Q.setValueAtTime(0.8, now);
+          midEq.gain.setValueAtTime(-6.5, now);
 
           const master = ctx.createGain();
           const peak = 0.25 / Math.max(1, Math.pow(freqs.length, 0.6));
           master.gain.setValueAtTime(0.0001, now);
-          master.gain.linearRampToValueAtTime(peak, now + 0.032);
-          master.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.55), now + duration * 0.65);
+          master.gain.linearRampToValueAtTime(peak, now + 0.014);
+          master.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.5), now + duration * 0.65);
           master.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-          filter.connect(master);
+          midEq.connect(master);
           master.connect(ctx.destination);
 
           freqs.forEach(f => {
-            // Mellow, clean sine fundamental + whisper of 2nd harmonic for mobile speaker clarity
-            const osc1 = ctx.createOscillator();
-            osc1.type = 'sine';
-            osc1.frequency.setValueAtTime(f, now);
+            // Clean sine core + light triangle/2nd-harmonic touch so interval beating stays clear without harshness
+            const oscSin = ctx.createOscillator();
+            oscSin.type = 'sine';
+            oscSin.frequency.setValueAtTime(f, now);
+            const sinGain = ctx.createGain();
+            sinGain.gain.setValueAtTime(0.75, now);
+
+            const oscTri = ctx.createOscillator();
+            oscTri.type = 'triangle';
+            oscTri.frequency.setValueAtTime(f, now);
+            const triGain = ctx.createGain();
+            triGain.gain.setValueAtTime(0.25, now);
 
             const osc2 = ctx.createOscillator();
             osc2.type = 'sine';
             osc2.frequency.setValueAtTime(f * 2, now);
-
             const hGain = ctx.createGain();
-            hGain.gain.setValueAtTime(0.045, now);
+            hGain.gain.setValueAtTime(0.07, now);
 
-            osc1.connect(filter);
-            osc2.connect(hGain);
-            hGain.connect(filter);
+            oscSin.connect(sinGain); sinGain.connect(midEq);
+            oscTri.connect(triGain); triGain.connect(midEq);
+            osc2.connect(hGain);     hGain.connect(midEq);
 
-            osc1.start(now);
-            osc2.start(now);
-            osc1.stop(now + duration + 0.04);
-            osc2.stop(now + duration + 0.04);
-            activeNodes.push(osc1, osc2);
+            oscSin.start(now); oscTri.start(now); osc2.start(now);
+            oscSin.stop(now + duration + 0.03);
+            oscTri.stop(now + duration + 0.03);
+            osc2.stop(now + duration + 0.03);
+            activeNodes.push(oscSin, oscTri, osc2);
           });
         } catch (_) {}
       }
@@ -1042,14 +1051,9 @@
         const ctx = await ensureAudio();
         if (!ctx) return;
         const now = ctx.currentTime;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(420, now);
-
         const gain = ctx.createGain();
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.055, now + 0.2);
-        filter.connect(gain);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.16);
         gain.connect(ctx.destination);
         droneGainNode = gain;
 
@@ -1060,7 +1064,7 @@
           const sub = ctx.createGain();
           sub.gain.setValueAtTime(idx === 0 ? 0.8 : 0.3, now);
           osc.connect(sub);
-          sub.connect(filter);
+          sub.connect(gain);
           osc.start(now);
           droneOscs.push(osc);
         });
