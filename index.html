@@ -221,6 +221,46 @@
 
     .muted { color: var(--muted); }
 
+    .sound-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .sound-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sound-pill {
+      min-height: 34px;
+      padding: 5px 12px;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--fg);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .sound-pill:hover { opacity: 0.88; }
+
+    .sound-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+    }
+
     .preset-group {
       display: flex;
       gap: 6px;
@@ -577,6 +617,8 @@
       .widget-card { padding: 14px 12px; }
       .preset-group { width: 100%; }
       .preset-group .btn { flex: 1; text-align: center; }
+      .sound-pills { width: 100%; }
+      .sound-pill { flex: 1; text-align: center; padding: 5px 6px; }
       .melody-controls .btn { flex: 1 1 130px; }
     }
 
@@ -674,6 +716,18 @@
         </div>
       </div>
 
+      <!-- Sound / Sampler Preset Selector -->
+      <div class="sound-bar">
+        <span class="muted" style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;">Sound</span>
+        <div id="sound-pills" class="sound-pills" role="radiogroup" aria-label="Instrument preset">
+          <button data-inst="synth" class="sound-pill active" type="button">Synth</button>
+          <button data-inst="cello" class="sound-pill" type="button">Cello</button>
+          <button data-inst="piano" class="sound-pill" type="button">Piano</button>
+          <button data-inst="guitar" class="sound-pill" type="button">Guitar</button>
+        </div>
+        <span id="sample-status" class="mono muted" style="font-size: 12px; min-width: 72px; text-align: right;">Clean synth</span>
+      </div>
+
       <!-- Octave Ruler -->
       <div>
         <div class="section-head">
@@ -757,7 +811,8 @@
     </section>
 
     <footer>
-      Standalone interactive explainer &middot; Works offline in modern mobile &amp; desktop browsers (Web Audio API).
+      Standalone interactive explainer &middot; Web Audio synth + pitch-calibrated multisampler.<br />
+      Audio samples via <a href="https://github.com/nbrosowsky/tonejs-instruments" style="color: var(--primary); text-decoration: none;">tonejs-instruments</a> (CC-BY 3.0): Cello by flcellogrl (Freesound), Piano from VSCO2 Community (CC0), Acoustic Guitar from Univ. of Iowa Electronic Music Studios.
     </footer>
   </main>
 
@@ -848,13 +903,44 @@
         }
       ];
 
+      const SAMPLE_BANKS = {
+        cello: [
+          { note: 'C3', file: 'samples/cello/C3.mp3', hz: 130.856 },
+          { note: 'G3', file: 'samples/cello/G3.mp3', hz: 196.077 },
+          { note: 'C4', file: 'samples/cello/C4.mp3', hz: 261.751 },
+          { note: 'G4', file: 'samples/cello/G4.mp3', hz: 392.195 }
+        ],
+        piano: [
+          { note: 'C3', file: 'samples/piano/C3.mp3', hz: 130.943 },
+          { note: 'G3', file: 'samples/piano/G3.mp3', hz: 196.097 },
+          { note: 'C4', file: 'samples/piano/C4.mp3', hz: 261.884 },
+          { note: 'G4', file: 'samples/piano/G4.mp3', hz: 393.393 }
+        ],
+        guitar: [
+          { note: 'C3', file: 'samples/guitar/C3.mp3', hz: 130.741 },
+          { note: 'G3', file: 'samples/guitar/G3.mp3', hz: 195.770 },
+          { note: 'C4', file: 'samples/guitar/C4.mp3', hz: 261.604 },
+          { note: 'G4', file: 'samples/guitar/G4.mp3', hz: 391.962 }
+        ]
+      };
+
+      const INST_META = {
+        synth:  { label: 'Clean synth',     release: 0.34, gain: 0.25 },
+        cello:  { label: 'Solo cello',      release: 0.28, gain: 0.42 },
+        piano:  { label: 'Grand piano',     release: 0.55, gain: 0.46 },
+        guitar: { label: 'Acoustic guitar', release: 0.55, gain: 0.46 }
+      };
+
       let currentN = 12;
+      let currentInstrument = 'synth';
       let selectedIntervalId = 'P5';
       let chartMode = 'P5'; // 'avg' or interval id
       let selectedMelodyId = 'twinkle';
       let activeRulerHighlightCents = null; // live melody pitch highlight on ruler
 
       let audioCtx = null;
+      let sampleCache = {};
+      let sampleLoading = {};
       let activeNodes = [];
       let melodyTimers = [];
       let droneGainNode = null;
@@ -864,6 +950,8 @@
       const slider = document.getElementById('n-slider');
       const nReadout = document.getElementById('n-readout');
       const stepReadout = document.getElementById('step-readout');
+      const soundPills = Array.from(document.querySelectorAll('.sound-pill'));
+      const sampleStatus = document.getElementById('sample-status');
       const rulerWrap = document.getElementById('ruler-wrap');
       const rulerSvg = document.getElementById('ruler-svg');
       const rulerCaption = document.getElementById('ruler-caption');
@@ -983,65 +1071,150 @@
         activeNodes = [];
       }
 
-      async function playVoice(freqs, duration = 0.95, btnEl = null, keepMelody = false) {
+      async function loadInstrumentBank(inst) {
+        if (inst === 'synth') return null;
+        if (sampleCache[inst]) return sampleCache[inst];
+        if (sampleLoading[inst]) return sampleLoading[inst];
+
+        const bankDef = SAMPLE_BANKS[inst];
+        if (!bankDef) return null;
+
+        sampleStatus.textContent = `Loading ${inst}…`;
+        const promise = (async () => {
+          try {
+            const ctx = await ensureAudio();
+            if (!ctx) return null;
+            const loaded = await Promise.all(bankDef.map(async entry => {
+              const res = await fetch(entry.file);
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              const arr = await res.arrayBuffer();
+              const buffer = await ctx.decodeAudioData(arr);
+              return { hz: entry.hz, buffer };
+            }));
+            sampleCache[inst] = loaded;
+            if (currentInstrument === inst) {
+              sampleStatus.textContent = INST_META[inst].label;
+            }
+            return loaded;
+          } catch (_) {
+            if (currentInstrument === inst) {
+              sampleStatus.textContent = 'Synth fallback';
+            }
+            return null;
+          } finally {
+            delete sampleLoading[inst];
+          }
+        })();
+        sampleLoading[inst] = promise;
+        return promise;
+      }
+
+      function pickNearestSample(bank, targetFreq) {
+        let best = bank[0];
+        let bestDist = Infinity;
+        for (const item of bank) {
+          const dist = Math.abs(Math.log2(targetFreq / item.hz));
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = item;
+          }
+        }
+        return best;
+      }
+
+      async function playVoice(freqs, holdSec = 0.85, btnEl = null, keepMelody = false) {
         try {
           const ctx = await ensureAudio();
           if (!ctx) return;
           if (!keepMelody) stopAllSound();
 
+          const targetInst = currentInstrument;
+          let bank = null;
+          if (targetInst !== 'synth') {
+            bank = sampleCache[targetInst] || await loadInstrumentBank(targetInst);
+          }
+
           if (btnEl) {
             document.querySelectorAll('.btn.playing').forEach(b => b.classList.remove('playing'));
             btnEl.classList.add('playing');
-            setTimeout(() => btnEl.classList.remove('playing'), duration * 1000);
+            setTimeout(() => btnEl.classList.remove('playing'), Math.min(1200, holdSec * 1000));
           }
 
           const now = ctx.currentTime;
-          // Wide mid-scoop EQ to tame shouty presence (650Hz-2kHz) without dulling the top end
-          const midEq = ctx.createBiquadFilter();
-          midEq.type = 'peaking';
-          midEq.frequency.setValueAtTime(1150, now);
-          midEq.Q.setValueAtTime(0.8, now);
-          midEq.gain.setValueAtTime(-6.5, now);
+          const activeInst = bank ? targetInst : 'synth';
+          const meta = INST_META[activeInst];
+          const releaseSec = meta.release;
+          const totalSec = holdSec + releaseSec;
+          const polyScale = 1 / Math.max(1, Math.pow(freqs.length, 0.48));
+          const peak = meta.gain * polyScale;
 
-          const master = ctx.createGain();
-          const peak = 0.25 / Math.max(1, Math.pow(freqs.length, 0.6));
-          master.gain.setValueAtTime(0.0001, now);
-          master.gain.linearRampToValueAtTime(peak, now + 0.014);
-          master.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.5), now + duration * 0.65);
-          master.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-          midEq.connect(master);
-          master.connect(ctx.destination);
+          if (bank) {
+            // Real pitch-calibrated multisampler voice
+            const env = ctx.createGain();
+            const attack = activeInst === 'cello' ? 0.028 : 0.005;
+            env.gain.setValueAtTime(0.0001, now);
+            env.gain.linearRampToValueAtTime(peak, now + attack);
+            env.gain.setValueAtTime(peak, now + Math.max(attack + 0.02, holdSec));
+            env.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
+            env.connect(ctx.destination);
 
-          freqs.forEach(f => {
-            // Clean sine core + light triangle/2nd-harmonic touch so interval beating stays clear without harshness
-            const oscSin = ctx.createOscillator();
-            oscSin.type = 'sine';
-            oscSin.frequency.setValueAtTime(f, now);
-            const sinGain = ctx.createGain();
-            sinGain.gain.setValueAtTime(0.75, now);
+            freqs.forEach(f => {
+              const sample = pickNearestSample(bank, f);
+              const src = ctx.createBufferSource();
+              const rate = f / sample.hz;
+              src.buffer = sample.buffer;
+              src.playbackRate.setValueAtTime(rate, now);
+              src.connect(env);
+              src.start(now);
+              src.stop(now + Math.min(totalSec + 0.05, sample.buffer.duration / rate));
+              activeNodes.push(src);
+            });
+          } else {
+            // Clean mid-scooped synth (identical across intervals, chords, ruler & melodies)
+            const midEq = ctx.createBiquadFilter();
+            midEq.type = 'peaking';
+            midEq.frequency.setValueAtTime(1150, now);
+            midEq.Q.setValueAtTime(0.8, now);
+            midEq.gain.setValueAtTime(-6.5, now);
 
-            const oscTri = ctx.createOscillator();
-            oscTri.type = 'triangle';
-            oscTri.frequency.setValueAtTime(f, now);
-            const triGain = ctx.createGain();
-            triGain.gain.setValueAtTime(0.25, now);
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.0001, now);
+            env.gain.linearRampToValueAtTime(peak, now + 0.014);
+            env.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.6), now + Math.max(0.08, holdSec));
+            env.gain.exponentialRampToValueAtTime(0.0001, now + totalSec);
+            midEq.connect(env);
+            env.connect(ctx.destination);
 
-            const osc2 = ctx.createOscillator();
-            osc2.type = 'sine';
-            osc2.frequency.setValueAtTime(f * 2, now);
-            const hGain = ctx.createGain();
-            hGain.gain.setValueAtTime(0.07, now);
+            freqs.forEach(f => {
+              const oscSin = ctx.createOscillator();
+              oscSin.type = 'sine';
+              oscSin.frequency.setValueAtTime(f, now);
+              const sinGain = ctx.createGain();
+              sinGain.gain.setValueAtTime(0.75, now);
 
-            oscSin.connect(sinGain); sinGain.connect(midEq);
-            oscTri.connect(triGain); triGain.connect(midEq);
-            osc2.connect(hGain);     hGain.connect(midEq);
+              const oscTri = ctx.createOscillator();
+              oscTri.type = 'triangle';
+              oscTri.frequency.setValueAtTime(f, now);
+              const triGain = ctx.createGain();
+              triGain.gain.setValueAtTime(0.25, now);
 
-            oscSin.start(now); oscTri.start(now); osc2.start(now);
-            oscSin.stop(now + duration + 0.03);
-            oscTri.stop(now + duration + 0.03);
-            osc2.stop(now + duration + 0.03);
-            activeNodes.push(oscSin, oscTri, osc2);
-          });
+              const osc2 = ctx.createOscillator();
+              osc2.type = 'sine';
+              osc2.frequency.setValueAtTime(f * 2, now);
+              const hGain = ctx.createGain();
+              hGain.gain.setValueAtTime(0.07, now);
+
+              oscSin.connect(sinGain); sinGain.connect(midEq);
+              oscTri.connect(triGain); triGain.connect(midEq);
+              osc2.connect(hGain);     hGain.connect(midEq);
+
+              oscSin.start(now); oscTri.start(now); osc2.start(now);
+              oscSin.stop(now + totalSec + 0.03);
+              oscTri.stop(now + totalSec + 0.03);
+              osc2.stop(now + totalSec + 0.03);
+              activeNodes.push(oscSin, oscTri, osc2);
+            });
+          }
         } catch (_) {}
       }
 
@@ -1075,6 +1248,10 @@
         stopAllSound();
         const ctx = await ensureAudio();
         if (!ctx) return;
+        // Preload chosen instrument bank before starting the rhythm so note 1 is never delayed
+        if (currentInstrument !== 'synth') {
+          await loadInstrumentBank(currentInstrument);
+        }
 
         melodyMode = mode;
         stopMelodyBtn.style.display = 'inline-block';
@@ -1087,7 +1264,8 @@
         const pills = Array.from(noteStrip.querySelectorAll('.note-pill'));
 
         melody.notes.forEach(([label, ratio, beats], idx) => {
-          const durSec = Math.max(0.14, (beats * beatMs) / 1000 * 0.92);
+          // Hold for the beat duration; playVoice adds a natural release tail so notes breathe instead of chopping
+          const holdSec = Math.max(0.18, (beats * beatMs) / 1000 * 0.9);
           const timerId = setTimeout(() => {
             if (melodyMode !== mode) return;
             const pureCents = 1200 * Math.log2(ratio);
@@ -1102,12 +1280,11 @@
               errColor = errorColorVar(step.absError);
             }
 
-            playVoice([centsToFreq(playedCents)], durSec, null, true);
+            playVoice([centsToFreq(playedCents)], holdSec, null, true);
 
             pills.forEach((p, i) => p.classList.toggle('lit', i === idx));
             nowPlaying.innerHTML = `<span>Playing <strong>${label}</strong> (${mode === 'pure' ? 'Just Intonation' : currentN + '-TET'})</span><span style="color:${errColor}; font-weight:600;">${errText}</span>`;
 
-            // Map note into [0, 1200) for ruler flash
             activeRulerHighlightCents = ((playedCents % 1200) + 1200) % 1200;
             renderRuler();
           }, offsetMs);
@@ -1117,7 +1294,7 @@
 
         const endTimer = setTimeout(() => {
           stopMelody(true);
-        }, offsetMs + 220);
+        }, offsetMs + 480);
         melodyTimers.push(endTimer);
       }
 
@@ -1501,6 +1678,21 @@
       document.getElementById('step-down').addEventListener('click', () => setN(currentN - 1));
       document.getElementById('step-up').addEventListener('click', () => setN(currentN + 1));
       presetBtns.forEach(btn => btn.addEventListener('click', () => setN(Number(btn.dataset.preset))));
+
+      soundPills.forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const inst = btn.dataset.inst;
+          currentInstrument = inst;
+          soundPills.forEach(b => b.classList.toggle('active', b.dataset.inst === inst));
+          if (inst === 'synth') {
+            sampleStatus.textContent = INST_META.synth.label;
+          } else if (sampleCache[inst]) {
+            sampleStatus.textContent = INST_META[inst].label;
+          } else {
+            await loadInstrumentBank(inst);
+          }
+        });
+      });
 
       playMelodyTetBtn.addEventListener('click', () => playSelectedMelody('tet'));
       playMelodyPureBtn.addEventListener('click', () => playSelectedMelody('pure'));
